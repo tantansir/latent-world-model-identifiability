@@ -15,15 +15,19 @@ Yang Feng<sup>3</sup>, Heqing Du<sup>3</sup>, Zhaonan Wang<sup>4</sup>**
 [![arXiv](https://img.shields.io/badge/arXiv-2607.27017-b31b1b?style=flat-square)](https://arxiv.org/abs/2607.27017)
 [![License](https://img.shields.io/badge/License-MIT-6b7280?style=flat-square)](LICENSE)
 
-We study which physical quantities are accessible in learned latent states,
-how this depends on training, and how those quantities relate to future
-predictions. Experiments use PokeWorld, a simulated pushing environment with
-hidden mass, drag, and contact stiffness, and real multimodal robot data from RH20T.
+A prediction loss constrains a latent state only through its forecasts. We study
+which physical quantities can be read from the state of a latent world model, how
+this depends on the sensor inputs, the prediction targets, and the prediction
+horizons, and whether the model's forecasts use what a probe reads. Experiments
+use PokeWorld, simulated environments in which a robot finger pushes and pulls
+visually identical objects with hidden mass, drag, and contact stiffness, and two
+real-robot datasets: containers of hidden weight carried by a Baxter and a UR5,
+and RH20T.
 
-The [paper PDF](docs/assets/paper.pdf) and
+The [paper PDF](docs/assets/paper.pdf) and the
 [project page](https://tantansir.github.io/latent-world-model-identifiability/)
-reflect the current manuscript. The linked arXiv record currently contains an
-earlier revision with the previous title and author list.
+reflect the current manuscript. The arXiv record may show an earlier revision
+until it is replaced.
 
 ![Action-conditioned multimodal world model, prediction targets, and frozen latent probes](docs/assets/img/fig_overview.png)
 
@@ -40,21 +44,33 @@ The study separates three measurements:
 The recovery reference is the performance of a particular estimator, not an
 information-theoretic upper bound.
 
-- **Prediction targets affect parameter readout.** On contact windows, stiffness
+- **Prediction targets decide what is read.** On contact windows, stiffness
   readout is −0.01 for VF, which receives touch but predicts only latent targets,
-  and 0.50 for VFX, which also predicts touch (Table 1, mean R² over three seeds).
+  0.43 for VX<sub>t</sub>, which predicts touch without receiving it, and 0.50 for
+  VFX (Table 1, mean R² over three seeds).
 - **Longer horizons improve motion readout.** Position and velocity readout improve
   across all three observation and regularization settings in Table 2. For
   frame-plus-difference inputs at λ = 0.02, position R² increases from 0.67 to
   0.95 and velocity R² from 0.40 to 0.78.
-- **Readout and forecast dependence can diverge.** On free glides, VFX forecasts
-  shorten with increasing drag, with a slope ratio of 1.04 relative to the true
-  dynamics. A coordinate-target model reads drag almost perfectly but forecasts
-  displacement that increases with drag (Figure 3).
-- **RH20T shows the same input–target dependence.** On held-out Flexiv tasks,
-  VFX reaches current-force R² of 0.88 and future-force R² of 0.47. An untrained
-  fused-input encoder already has current-force R² of 0.91; predicting force
-  preserves this readout, while training VF reduces it below zero (Table 4).
+- **Both effects recur across physics, scale, and model families.** They hold with
+  MuJoCo physics in planar and three-dimensional scenes, from 4M to 56M parameters,
+  and in other world models. Across environments and training-set sizes, stiffness
+  readout follows the held-out accuracy of the touch forecast (Spearman ρ = 0.91;
+  Figure 4).
+- **The same pattern holds on real robots.** When a Baxter carries containers of
+  hidden weight, the weight is read at R² = 0.55 if joint effort and end-effector
+  force are both inputs and prediction targets, at 0.08 if they are only inputs,
+  and at 0.03 if they are only targets (Figure 5). On held-out RH20T tasks,
+  predicting force keeps the force readout of an encoder that receives force
+  (0.88), and training on visual targets alone lowers it below zero (Table 23).
+- **A readable quantity is not necessarily used.** On free glides, VFX forecasts
+  shorten with increasing drag at a slope ratio of 1.04 relative to the true
+  dynamics, while a coordinate-target model reads drag almost perfectly and
+  forecasts displacement that grows with drag (Figure 6). On the same frozen state,
+  a forecast head trained on the effect of an action nearly halves the error of a
+  head trained on future embeddings (Figure 7). In a pushing task, parameters
+  decoded from the state improve a controller, while the models' own forecasts
+  select pushes worse than planning with nominal parameters (Figure 8).
 
 Here, V uses visual input; F adds proprioception and touch or force to the input;
 X adds prediction targets for those sensor streams. All variants predict latent
@@ -69,17 +85,26 @@ includes paired simulations, glide forecasts, and force traces from real robots.
 
 ## Code Release Scope
 
-The release includes the current PokeWorld training and evaluation code from
-Torch: corrected action alignment (`--acorr`), matched recovery references,
-horizon controls, prescribed-action tests, and frozen-head diagnostics. It also
-includes RH20T training with training-only sensor clipping and the common
-future-force evaluation used in Tables 4 and 16.
+The released code covers the experiments of the first version of the paper: the
+input–target and horizon comparisons in PokeWorld, the recovery references, the
+tests with prescribed actions, the frozen-head diagnostic, and RH20T. It includes
+the PokeWorld training and evaluation code with corrected action alignment
+(`--acorr`), matched recovery references, horizon controls, prescribed-action
+tests, and frozen-head diagnostics, and RH20T training with training-only sensor
+clipping and the common future-force evaluation used in Tables 23 and 24.
 
-We include 280 selected result JSON files used by the current main text and
-appendix, plus two numerical exports for glide forecasts and intervention
-statistics. Earlier results remain in `exp/`; the table below identifies the
-current result families. Figures 1–4 and nine numerical tables can be regenerated
-from the released scripts and results without trained checkpoints.
+The current manuscript adds experiments whose code and results are not yet in this
+repository: PokeWorld-MJ and the three-dimensional variants, larger models and
+training sets, the recurrent state-space model and the predictors on frozen DINOv2
+and V-JEPA 2 features, the containers of hidden weight on Baxter and UR5, the
+recovery reference with the finger track, and the pushing benchmark.
+
+We include 280 selected result JSON files behind the released experiments, plus
+two numerical exports for glide forecasts and intervention statistics. Earlier
+results remain in `exp/`; the table below identifies the current result families.
+Figure 1, Figure 2 without the finger-track row of panel (d), Figures 6 and 7 in
+their earlier layout, and nine numerical tables can be regenerated from the
+released scripts and results without trained checkpoints.
 
 Raw and preprocessed datasets, replay arrays, and trained checkpoints are not
 included. The simulator can generate new PokeWorld corpora, but its current and
@@ -109,15 +134,15 @@ which are under `exp/e010_rh20t/results/`. `s{0,1,2}` denotes the three training
 
 | Paper results | Scripts | Saved results |
 | --- | --- | --- |
-| Figure 2: recovery references | `cert_matched.py`, `glide_recovery.py` | `cert_matched.json`, `glide_recovery.json` |
+| Figure 2 and Table 5: recovery references (rows without the finger track) | `cert_matched.py`, `glide_recovery.py` | `cert_matched.json`, `glide_recovery.json` |
 | Table 1: input and target variants | `train.py --acorr` | `{V,VF,VXp,VXt,VX,VFX}_s{0,1,2}_l0.02_ac.json` |
-| Table 2: prediction horizons | `train.py --acorr`, with `--deltas`, `--extra1`, `--noproj`, `--nodiff`, and `--lam` controls | `V_s*_ac*` files, including `_D1` and `_D1_e1x{1,3}_np` suffixes |
-| Figure 3: pure glides | `analyze_gamma.py`, `probe_targets.py` | `glide_forecasts.json`, recovery files, and the baseline/coordinate-target probe JSON |
-| Table 3 and Tables 10–13: forecast dependence | `func_cf.py`, `func_nat.py`, `func_impact.py`, `train_heads.py` | `func_cf_*`, `func_nat_*`, `func_impact_*`, and `intervention_metrics.json` |
-| Figure 4 and Table 14: frozen-head objectives | `effect_heads.py` | `effect_heads_VFX_*_s0.json` |
-| Tables 6–9: probe and objective controls | `train.py` | Current `_ac` results, including `_sid`, `_nll`, `_rc`, `_tw*`, and regularization sweeps |
-| RH20T Table 4 and Tables 15–16 | `train.py`, `rand_baseline.py`, `eval_futforce_fair.py` | `*_c1_tc*.json`, `futforce_fair_c1_tc*_strict_lab.json`, `RAND_c1.json` |
-| RH20T Figure 5 and Table 17 | `train_legacy.py`, `paper/figures/make_qual.py` | Earlier `VFX_s0.pt` / `VFX_s0_c1.pt` checkpoints required for Figure 5; earlier result JSON retained |
+| Tables 2 and 6: prediction horizons | `train.py --acorr`, with `--deltas`, `--extra1`, `--noproj`, `--nodiff`, and `--lam` controls | `V_s*_ac*` files, including `_D1` and `_D1_e1x{1,3}_np` suffixes |
+| Figure 6: pure glides | `analyze_gamma.py`, `probe_targets.py` | `glide_forecasts.json`, recovery files, and the baseline/coordinate-target probe JSON |
+| Table 4, Tables 32–34, and the ancillary table of heads trained on future latents: forecast dependence | `func_cf.py`, `func_nat.py`, `func_impact.py`, `train_heads.py` | `func_cf_*`, `func_nat_*`, `func_impact_*`, and `intervention_metrics.json` |
+| Figure 7 and Table 31: frozen-head objectives | `effect_heads.py` | `effect_heads_VFX_*_s0.json` |
+| Tables 7–10: probe and objective controls | `train.py` | Current `_ac` results, including `_sid`, `_nll`, `_rc`, `_tw*`, and regularization sweeps |
+| RH20T: Section 6 and Tables 23–24 | `train.py`, `rand_baseline.py`, `eval_futforce_fair.py` | `*_c1_tc*.json`, `futforce_fair_c1_tc*_strict_lab.json`, `RAND_c1.json` |
+| RH20T Figures 9–10 and Table 25 | `train_legacy.py`, `paper/figures/make_qual.py` | Earlier `VFX_s0.pt` / `VFX_s0_c1.pt` checkpoints required for Figures 9–10; earlier result JSON retained |
 
 The numerical exports preserve measurements from the original runs.
 `intervention_metrics.json` contains 90 replay summaries, including action-effect
@@ -166,7 +191,7 @@ python exp/e003_motion/train.py --variant VFX --seed 0 --lam 0.02 --acorr
 # Re-evaluate the checkpoint created by the preceding command.
 python exp/e003_motion/train.py --variant VFX --seed 0 --lam 0.02 --acorr --eval_only
 
-# Figure 2: supervised recovery references.
+# Figure 2 and Table 5: supervised recovery references.
 python exp/e003_motion/cert_matched.py
 python exp/e003_motion/glide_recovery.py 778
 python exp/e003_motion/glide_recovery.py 778 --only-v
@@ -194,7 +219,7 @@ explicit training commands above to run a new experiment.
 
 ### Interventions and Frozen Heads
 
-Train the baseline, coordinate-target, and true-parameter models of Table 3:
+Train the baseline, coordinate-target, and true-parameter models of Table 4:
 
 ```bash
 python exp/e003_motion/train.py --variant VFX --seed 0 --lam 0.02 --objin --acorr --ihead
@@ -216,7 +241,7 @@ python exp/e003_motion/func_impact.py "$TAG" 781
 # Export statistics from the replay NPZ files generated above.
 python paper/figures/summarize_interventions.py --stems "func_cf_${TAG}" "func_cf_${TAG}_release" --output replay_summary.json
 
-# Figure 4: repeat for baseline and coordinate-target trunks, seeds 0–2.
+# Figure 7: repeat for baseline and coordinate-target trunks, seeds 0–2.
 python exp/e003_motion/effect_heads.py "$TAG"
 
 # Appendix frozen-head comparisons; each command writes a separate head tag.
@@ -226,7 +251,7 @@ python exp/e003_motion/train_heads.py "$TAG" --thetahat
 python exp/e003_motion/train_heads.py "$TAG" --randproj
 ```
 
-For Figure 3, run `analyze_gamma.py TAG 778` with `GLIDE_FRAC=1` and
+For Figure 6, run `analyze_gamma.py TAG 778` with `GLIDE_FRAC=1` and
 `probe_targets.py TAG 778` for `VFX_s{0,1,2}_l0.02_ac` and
 `VFX_s{0,1,2}_l0.02_vr_oi_kr_mr_ac_ih`. To export new runs, save stdout as
 `gl_fc_<arm>_s<seed>.out` and `gl_rd_<arm>_s<seed>.out`, where `<arm>` is `ac`
@@ -251,7 +276,7 @@ This creates `images.npy`, `sensors.npz`, and `index.npz` in
 `exp/e010_rh20t/data_cfg1/`. Preprocessing must finish before training or evaluation,
 because the training module reads these files when imported.
 
-For the full-training-split results in Table 4:
+For the full-training-split results in Tables 23 and 24:
 
 ```bash
 for seed in 0 1 2; do
@@ -277,7 +302,7 @@ For KUKA, use camera `observation.images.cam_037522061512`, output directory
 `data`, and set `E010_DATA=data`. The output JSON separates within-task (`iid`)
 and held-out-task (`ood`) evaluations.
 
-Figure 5 and the earlier force/onset results in Table 17 use
+Figures 9 and 10 and the force and onset results in Table 25 use
 `train_legacy.py` and checkpoints without `_tc`. Their figure and video builders
 explicitly import that implementation so the preprocessing stays consistent
 with those checkpoints.
@@ -299,11 +324,11 @@ python paper/figures/gen_effect_tab.py
 ```
 
 Figures are written beside their scripts. The table generators print LaTeX to
-stdout: Table 2 and Tables 6–9, Tables 10–12, and Table 14, respectively. They
+stdout: Table 2 and Tables 7–10, Tables 32–34, and Table 31, respectively. They
 do not edit the manuscript. The current main tables can also be checked against
 the per-seed JSON families in the paper-to-code map above.
 
-Figure 5 requires CUDA, the RH20T data, and the earlier checkpoints. Generate
+Figures 9 and 10 require CUDA, the RH20T data, and the earlier checkpoints. Generate
 both robot panels with:
 
 ```bash

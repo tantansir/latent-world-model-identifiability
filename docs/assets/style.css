@@ -151,6 +151,7 @@ figcaption {
   line-height: 1.55;
 }
 figure.wide { margin: 2.4rem 0 2.8rem; }
+figure.narrow img { max-width: 600px; margin-inline: auto; }
 figure a { display: block; }
 .qualitative a + a { margin-top: 1.5rem; }
 

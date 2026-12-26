@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What Can Latent World Models Know?</title>
-<meta name="description" content="Physical Information in Multimodal Predictive Representations. Controlled experiments in PokeWorld and RH20T distinguish recovery from observations, latent readout, and forecast dependence.">
+<meta name="description" content="Physical Information in Multimodal Predictive Representations. Controlled experiments in PokeWorld and on real robots separate recovery from observations, latent readout, and forecast dependence.">
 <meta property="og:title" content="What Can Latent World Models Know?">
-<meta property="og:description" content="How inputs, prediction targets, and horizons affect physical information in latent world models, and why readout and forecast dependence can diverge.">
+<meta property="og:description" content="What a prediction loss guarantees about a latent state, how prediction targets and horizons shape physical readout, and why a readable quantity is not necessarily used.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://tantansir.github.io/latent-world-model-identifiability/">
 <meta property="og:image" content="https://tantansir.github.io/latent-world-model-identifiability/assets/img/fig_overview.png">
@@ -51,32 +51,39 @@
 </section>
 
 <section class="wrap tldr">
-  <p class="prose">Prediction targets and horizons affect which physical quantities
-  can be read from latent states. A model’s forecasts can depend on a parameter
-  that has weak linear readout, while strong readout can accompany incorrect forecasts.</p>
+  <p class="prose">A prediction loss constrains a latent state only through its
+  forecasts. Prediction targets and horizons therefore shape which physical
+  quantities can be read from the state, an informative sensor input alone is not
+  enough, and a quantity that a probe reads is not necessarily one that the
+  forecasts use.</p>
 </section>
 
 <section class="band">
   <div class="wrap">
     <h2 class="centered">Abstract</h2>
-    <p class="prose">A central premise of latent world models is that predicting the future encourages
-    representations to internalize the physics of their environment. We ask which
-    physical quantities are accessible in learned latent states, how this depends on
-    training, and how those quantities relate to the model’s predictions. We present
-    <span class="sc">PokeWorld</span>, a simulated environment in which a robot finger
-    pushes objects whose mass, drag, and contact stiffness vary across episodes while
-    remaining visually identical. We first measure parameter recovery from raw
-    observation sequences, then train matched action-conditioned world models.
-    Prediction targets can strongly shape latent content. For example, contact stiffness
-    becomes decodable when touch is predicted, while providing touch only as an input
-    does not. Longer-horizon prediction improves estimation of position and velocity
-    from learned representations relative to single-step prediction. Drag is recoverable
-    from raw observations, but has weak linear readout from the learned latent states.
-    Yet the models’ glide forecasts depend systematically on drag. Experiments on RH20T
-    reproduce the same input–target dependence on real multimodal robot data. Together,
-    these results show that observations, prediction targets, and prediction horizons
-    shape both which physical quantities are accessible in latent states and how they
-    affect future predictions.</p>
+    <p class="prose">Latent world models are expected to internalize the physics of their
+    environment by predicting the future, yet the prediction loss names no physical
+    quantity. The loss constrains the latent state only through its forecasts, and we
+    bound the error of estimating a quantity from the state in terms of the forecast
+    error and the sensitivity of the prediction targets to that quantity. We test what
+    this implies in <span class="sc">PokeWorld</span>, simulated environments in which
+    a robot finger pushes and pulls visually identical objects with hidden mass, drag,
+    and contact stiffness, with world models that differ in one choice at a time.
+    Prediction targets and horizons strongly shape which quantities remain readable,
+    while an informative sensor input alone does not ensure that the state retains
+    what it measures: contact stiffness is read once touch is a prediction target and
+    stays at chance when touch is only an input, and position and velocity are read
+    better with prediction at several horizons. Both effects persist from 4M to 56M
+    parameters and across five environments, where stiffness readout follows the
+    held-out accuracy of the touch forecast. On a real robot arm carrying containers
+    of hidden weight, the weight is read when joint effort and end-effector force are
+    both received and predicted (R<sup>2</sup> = 0.55), and hardly when they are only
+    received (0.08) or only predicted (0.03). A readable quantity is not necessarily
+    used: forecasts can ignore a parameter that a probe reads, and on the same frozen
+    state a forecast head trained on the effect of an action nearly halves the error
+    of a head trained on future embeddings. In a pushing task, decoded parameters
+    improve a controller, while the models’ own forecasts select actions worse than
+    planning with nominal parameters.</p>
   </div>
 </section>
 
@@ -84,9 +91,10 @@
   <span class="toc-label">Contents:</span>
   <a href="#overview">Overview</a>
   <a href="#pokeworld">PokeWorld</a>
-  <a href="#map">The map</a>
-  <a href="#frontier">The frontier</a>
+  <a href="#map">Targets and horizons</a>
+  <a href="#generality">Physics and scale</a>
   <a href="#real">Real robots</a>
+  <a href="#frontier">Readout and use</a>
   <a href="#control">Control</a>
   <a href="#takeaways">Takeaways</a>
 </nav>
@@ -94,23 +102,33 @@
 <div class="prose-body">
 <section class="wrap section" id="overview">
   <h2>Overview</h2>
-  <p>We train action-conditioned JEPA world models while varying the sensor inputs,
-  prediction targets, and prediction horizons. The study separates three measurements
-  that answer different questions about physical information.</p>
+  <p>We train action-conditioned JEPA world models that differ in one design choice
+  at a time: the sensor streams they receive as inputs, the streams they predict as
+  targets, and the horizons at which they predict.</p>
+  <p>The analysis starts from what the training objective can guarantee. The loss
+  constrains the predictor state only through the forecasts computed from it, so an
+  optimal state must determine the expected value of every prediction target and
+  need not hold anything else. For a trained model, the error of reading a
+  parameter from the state is bounded by the error of estimating it from the exact
+  target means plus the forecast error divided by the sensitivity of the targets to
+  the parameter. A readout is therefore expected when the inputs reveal the parameter
+  and a target depends on it, when the forecasts are accurate on held-out data, and
+  when their error is small relative to the sensitivity. The guarantee runs from the
+  forecasts to the state, so each frozen model is measured in three ways.</p>
   <dl class="measurements">
     <div><dt>Recovery from observations</dt><dd>A supervised two-layer GRU estimates each
-    parameter from 16-step observation and action windows. Frames are summarized by
-    the image-derived object trajectory. Its held-out R<sup>2</sup> is an empirical
-    recovery reference, not an information-theoretic upper bound.</dd></div>
-    <div><dt>Linear readout from the latent</dt><dd>A ridge probe estimates a parameter
-    from the frozen predictor state. A gap below the recovery reference measures
-    limited accessibility to this probe; it does not establish that all parameter
-    information is absent from the latent.</dd></div>
-    <div><dt>Forecast dependence</dt><dd>We measure how predicted displacement or force
-    varies with a physical parameter, controlling for context state and the other
-    parameters. The slope ratio S is 1 when this dependence matches the simulator
-    and 0 when the forecast ignores the parameter. Matching this slope alone does
-    not imply an accurate forecast.</dd></div>
+    parameter from 16-step windows of the sensor streams and actions, with the frames
+    summarized by tracks located in the image. Its held-out R<sup>2</sup> is an
+    empirical recovery reference for what the observations reveal.</dd></div>
+    <div><dt>Readout from the latent</dt><dd>A ridge probe estimates a parameter from
+    the frozen predictor state at the end of a 16-step context. An early-stopped MLP
+    probe gives the nonlinear readout.</dd></div>
+    <div><dt>Forecast dependence</dt><dd>We regress a forecast and the simulator’s
+    outcome on a parameter, with the context state and the other parameters as
+    covariates. The slope ratio S is 1 when the forecast depends on the parameter as
+    the physics does and 0 when it ignores the parameter. For two prescribed action
+    sequences from the same state, we also report the error of the predicted action
+    effect.</dd></div>
   </dl>
   <figure>
     <a href="assets/img/fig_overview.png" aria-label="Open the model overview at full resolution">
@@ -120,9 +138,10 @@
     predict embeddings; F adds proprioception and touch as inputs, and X adds these
     streams as prediction targets. The frozen predictor state is evaluated after training.</figcaption>
   </figure>
-  <p>V receives vision and predicts embeddings. VF also receives proprioception and
-  touch, VX predicts those streams without receiving them, and VFX both receives and
-  predicts them. The standard models share architecture, data, and compute.</p>
+  <p>V receives vision and predicts only embeddings. F adds proprioception and touch
+  as inputs, and X adds them as targets (X<sub>p</sub> and X<sub>t</sub> add one of
+  them). VF thus receives every stream without predicting any, and VFX receives and
+  predicts all of them.</p>
 </section>
 
 <section class="wrap section" id="pokeworld">
@@ -133,18 +152,39 @@
   velocity, and touch statistics that preserve brief contact-force peaks.</p>
   <figure>
     <a href="assets/img/fig_pokeworld.png" aria-label="Open the PokeWorld figure at full resolution">
-      <img src="assets/img/fig_pokeworld.png" width="972" height="322" loading="lazy"
-      alt="Matched trajectories show drag-dependent slowing, mass-dependent velocity changes, and stiffness-dependent force peaks, followed by supervised recovery scores."></a>
+      <img src="assets/img/fig_pokeworld.png" width="1239" height="413" loading="lazy"
+      alt="Matched trajectories show drag-dependent slowing, mass-dependent velocity changes, and stiffness-dependent force peaks, followed by supervised recovery scores for four input sets."></a>
     <figcaption>Paper Figure 2. The three pairs use the same initial state and action
-    sequence while changing one physical parameter. Drag controls free-glide decay,
-    mass affects the velocity change from an impulse, and stiffness shapes the
-    contact-force peak. Recovery also depends on whether a context contains contact or a free glide.</figcaption>
+    sequence and differ in one physical parameter. Drag sets the decay of a free
+    glide, mass the velocity change from an impulse, and stiffness the contact-force
+    peak. Panel (d) lists the supervised recovery from the frames, summarized by the
+    track of the object or by the tracks of the object and the finger, from the
+    object track with proprioception and touch, and from the true object state.</figcaption>
+  </figure>
+  <p>The track of the object alone does not reveal stiffness. With the track of the
+  finger, the frames show the overlap between finger and object, and stiffness is
+  recovered as well as with proprioception and touch. Drag recovery is lower on
+  contact-dominated windows than on free glides, where frames alone give nearly
+  exact recovery.</p>
+  <p>Five variants change the physics or the interaction and keep the sensor
+  streams: Coulomb friction in place of drag, MuJoCo physics in the planar scene
+  (PokeWorld-MJ), an upright block that slides, yaws, and topples under a
+  perspective camera (PokeWorld-3D), an adhesive fingertip that can also tow the
+  block (PokeWorld-3D-Pull), and a second block that the pushed block can hit
+  (PokeWorld-3D-Two).</p>
+  <figure>
+    <a href="assets/img/fig_suite.png" aria-label="Open the frames of the three-dimensional variants at full resolution">
+      <img src="assets/img/fig_suite.png" width="981" height="187" loading="lazy"
+      alt="Two camera frames each from the three-dimensional variants: a pushed block that topples, a towed block, and a pushed block that hits a second block."></a>
+    <figcaption>Paper Figure 3. The three-dimensional variants, two frames of one
+    episode each, as the models receive them: the pushed block topples, the adhesive
+    fingertip tows the block, and the pushed block hits a second block.</figcaption>
   </figure>
   <h3>Environment Demonstrations</h3>
-  <p>The original videos below illustrate the sensor streams and physical effects.
-  Each pair shares an initialization and behavior policy. The mass pair uses a
-  state-dependent policy whose actions diverge, so these clips are illustrative;
-  the fixed-action comparisons are shown in Figure 2 above.</p>
+  <p>The videos below illustrate the sensor streams and physical effects in the
+  planar environment. Each pair shares an initialization and behavior policy. The
+  mass pair uses a state-dependent policy whose actions diverge, so these clips are
+  illustrative; the fixed-action comparisons are shown in Figure 2 above.</p>
   <div class="video-row pairs">
     <figure><video width="480" height="480" controls muted loop playsinline preload="metadata" aria-label="Low-drag PokeWorld episode"><source src="assets/video/drag_low.mp4" type="video/mp4"></video><figcaption>Low drag, γ = 0.5.</figcaption></figure>
     <figure><video width="480" height="480" controls muted loop playsinline preload="metadata" aria-label="High-drag PokeWorld episode"><source src="assets/video/drag_high.mp4" type="video/mp4"></video><figcaption>High drag, γ = 4.0.</figcaption></figure>
@@ -156,11 +196,15 @@
 </section>
 
 <section class="wrap section" id="map">
-  <h2>Prediction Targets and Physical-Parameter Readout</h2>
-  <p>Models train on 4,000 episodes of 64 steps. Probe fitting and evaluation use
-  separate episodes. On contact windows, stiffness readout is near chance for VF,
-  which receives touch but does not predict it. Predicting touch raises the readout
-  to 0.43 for VX<sub>t</sub> and 0.50 for VFX.</p>
+  <h2>Prediction Targets Decide What Is Read</h2>
+  <p>Models train on 4,000 episodes of 64 steps, and probes are fitted and evaluated
+  on separate episodes. VF receives the full touch stream and reads stiffness at
+  chance, whereas VX<sub>t</sub>, which predicts touch without receiving it, reads
+  it at 0.43, and VFX at 0.50. MLP probes give the same stiffness readouts.
+  Stiffness sets the touch peak and barely changes the motion, so a touch forecast
+  needs it and a forecast of future frames does not. The frames reveal it through
+  the overlap between finger and object, which is why VX<sub>t</sub> needs no touch
+  input.</p>
   <p class="table-caption" id="results-caption-1">Paper Table 1. Linear readout R<sup>2</sup> on contact windows (mean ± s.d., three seeds). P: proprioception; T: touch.</p>
   <div class="table-scroll" role="region" aria-label="Physical-parameter readout results" tabindex="0">
     <table aria-labelledby="results-caption-1">
@@ -178,15 +222,14 @@
       </tbody>
     </table>
   </div>
-  <p>Mass shows the same ordering more weakly. Drag readout remains low on these
-  contact windows. The recovery rows describe achieved supervised performance and
-  should not be interpreted as ceilings on latent readout.</p>
+  <p>Mass follows the same order more weakly, and drag readout stays at about a
+  third of its reference or less.</p>
 
   <h3 id="horizons">Longer Horizons Improve Motion Readout</h3>
-  <p>Multi-horizon prediction improves position and velocity readout in each tested
-  observation and regularization setting. The single-step baseline already reads
-  position well under weaker grayscale regularization, so the result is a consistent
-  improvement rather than a universal failure of single-step prediction.</p>
+  <p>A single next-step head yields weaker velocity readout and, under the stronger
+  regularizer, weak position readout; heads at 4 and 16 steps improve both. The
+  horizon acts like a target: velocity barely changes the next frame and changes
+  the frame sixteen steps later, so only the longer forecasts depend on it.</p>
   <p class="table-caption" id="results-caption-2">Selected rows from paper Table 2. Mean R<sup>2</sup> over three seeds. Each arrow compares one next-step head with heads at 1, 4, and 16 steps within the same setting.</p>
   <div class="table-scroll" role="region" aria-label="Prediction horizon results" tabindex="0">
     <table aria-labelledby="results-caption-2">
@@ -200,80 +243,79 @@
     </table>
   </div>
   <p class="note">Position is read from the frame embedding; velocity is read from
-  the predictor state. The paper includes next-action and matched-loss-weight controls.</p>
+  the predictor state. The paper includes controls for the next action and for the
+  total loss weight.</p>
 </section>
 
-<section class="wrap section" id="frontier">
-  <h2>Drag Readout and Forecast Dependence</h2>
-  <p>Drag is easiest to observe while an object glides freely. On pure glides, the
-  recovery reference rises to 0.99 and VFX linear readout rises from 0.12 to 0.50.
-  Its predicted 16-step displacement decreases with drag at a rate close to the true
-  dynamics (slope ratio 1.04), although the displacement is systematically too short.</p>
-  <p>For a separate intervention, we add object position and velocity to the inputs
-  and use an interaction head over the predictor state and future actions. A
-  <strong>coordinate-target model</strong> also predicts simulator-derived quantities
-  in which each parameter enters linearly, such as log-speed decay for drag.
-  This model reads drag at 0.95 on glides, yet predicts displacement that increases
-  with drag. Higher readout therefore does not guarantee physically correct dependence.</p>
+<section class="wrap section" id="generality">
+  <h2>Both Effects Across Physics, Scale, and Model Families</h2>
+  <p>We repeat both comparisons with MuJoCo physics in the planar scene and in the
+  three-dimensional variants, on 4,000 to 64,000 training episodes. A single
+  next-step head lowers position readout in every environment, and the stiffness
+  readout of the models that do not predict touch stays near zero at every
+  training-set size.</p>
   <figure>
-    <a href="assets/img/fig_glide.png" aria-label="Open the glide results at full resolution">
-      <img src="assets/img/fig_glide.png" width="1040" height="494" loading="lazy"
-      alt="VFX drag readout improves on glides, while its forecasts shorten with drag. The coordinate-target model has stronger readout but predicts the opposite trend."></a>
-    <figcaption>Paper Figure 3. Left: recovery and linear readout on contact and glide
-    windows. Right: predicted displacement divided by context-end speed, compared
-    with true dynamics and a constant median-drag prediction. Points or error bars
-    show the three training seeds.</figcaption>
+    <a href="assets/img/fig_data.png" aria-label="Open the results across environments at full resolution">
+      <img src="assets/img/fig_data.png" width="1482" height="341" loading="lazy"
+      alt="Stiffness readout against training-set size in five environments, stiffness readout against held-out touch-forecast accuracy, and position readout with one or three prediction horizons."></a>
+    <figcaption>Paper Figure 4. (a) Stiffness readout on contact windows against the
+    number of training episodes in five environments. (b) Every run that predicts
+    touch: stiffness readout against the R<sup>2</sup> of its next-step forecast of the
+    peak contact force on held-out episodes. (c) Position readout of vision-only
+    models with one next-step head or with heads at three horizons.</figcaption>
   </figure>
-
-  <h3>Responses to New Actions</h3>
-  <p>We also compare three models with object-state inputs and interaction heads:
-  a VFX baseline, the coordinate-target model, and a model given the true parameters.
-  The action-effect test contrasts two prescribed future action sequences from the
-  same simulator state, such as a push versus zero force.</p>
-  <p class="table-caption" id="results-caption-3">Mass results from paper Table 3 (means over three seeds). S<sup>Δ</sup> measures the mass dependence of the predicted push effect. E<sup>Δ</sup> is normalized squared effect error; 0 indicates exact effects; the no-effect prediction has error 1.</p>
-  <div class="table-scroll" role="region" aria-label="Mass readout and action-effect comparison" tabindex="0">
-    <table aria-labelledby="results-caption-3">
-
-      <thead><tr><th scope="col">Measurement</th><th scope="col">Baseline</th><th scope="col">Coordinate targets</th><th scope="col">True parameters</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Linear readout R<sup>2</sup></th><td>0.10</td><td>0.48</td><td>0.84</td></tr>
-        <tr><th scope="row">Continuation dependence S<sup>nat</sup></th><td>0.19</td><td>0.36</td><td>0.98</td></tr>
-        <tr><th scope="row">Action-effect dependence S<sup>Δ</sup></th><td>0.05</td><td>0.23</td><td>0.56</td></tr>
-        <tr><th scope="row">Action-effect error E<sup>Δ</sup></th><td>0.68</td><td>0.72</td><td>0.65</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p>Coordinate targets improve mass readout, but the error of the predicted push
-  effect does not fall. Stiffness behaves differently: peak force is itself a
-  prediction target, and its action-effect dependence is closer to the simulator’s
-  (0.62 for the baseline and 0.72 with coordinate targets).</p>
-
-  <h3 id="frozen-head">Separating the Representation from the Head Objective</h3>
-  <p>We freeze each predictor and train new heads on the same push-test samples.
-  Each head receives the predictor state, current object and finger state, future
-  actions, and a parameter estimate. The parameter input interpolates from the ridge
-  estimate at α = 0 to the true parameters at α = 1. We compare training the head
-  to predict future latents with training it directly on the action effect.</p>
-  <figure>
-    <a href="assets/img/fig_effect.png" aria-label="Open the frozen-head diagnostic at full resolution">
-      <img src="assets/img/fig_effect.png" width="1016" height="503" loading="lazy"
-      alt="Action-effect training gives lower push-effect error and stronger mass dependence than future-latent training across parameter precision levels."></a>
-    <figcaption>Paper Figure 4. On the coordinate-target predictor at α = 0,
-    action-effect training reduces E<sup>Δ</sup> from 0.34 to 0.19 using the same
-    inputs. Supplying the true parameters barely improves the latent-target head.
-    Error bars show standard deviation over three predictor seeds.</figcaption>
-  </figure>
-  <p>This diagnostic isolates the objective used to train the head: in this setting,
-  a readable parameter alone is insufficient for an accurate predicted action effect.</p>
+  <p>With 4,000 episodes, the models that predict touch read stiffness in the planar
+  environments and not in three dimensions. There the touch head fits its training
+  episodes almost perfectly and forecasts held-out episodes poorly. With 64,000
+  episodes of PokeWorld-3D the held-out forecast improves from R<sup>2</sup> = 0.52
+  to 0.74 and the stiffness readout of VFX rises from 0.08 to 0.27, while VF, which
+  receives the same touch stream, stays near zero. Over all environments and
+  training-set sizes, stiffness readout rises with the accuracy of the touch
+  forecast on held-out episodes (Spearman ρ = 0.91).</p>
+  <p>Both effects persist with 16M and 56M parameters and in a LeWorldModel-style
+  configuration. With 56M parameters and 64,000 episodes, the readout of VFX comes
+  within 0.04 of the recovery reference in four of the five environments. The touch
+  target also raises stiffness readout in a recurrent state-space model that follows
+  DreamerV3 and in predictors on frozen DINOv2 and V-JEPA 2 features (paper
+  Table 3).</p>
 </section>
 
 <section class="wrap section" id="real">
-  <h2>Force Readout on Real Robot Data</h2>
-  <p>RH20T provides synchronized cameras, robot pose, and wrist force–torque.
-  We evaluate current force from the frame embedding and force 0.4 seconds ahead
-  from the predictor state. These measurements concern force, since RH20T does not
-  provide ground-truth mass, drag, or stiffness labels.</p>
-  <p class="table-caption" id="results-caption-4">Paper Table 4. Flexiv held-out-task R<sup>2</sup> (mean ± s.d., three seeds). F supplies pose and force inputs; X adds pose and force targets.</p>
+  <h2>Hidden Weight on Two Real Robots</h2>
+  <p>In the dataset of Tatiya et al. (2023), a Baxter and a UR5 each grasp, lift,
+  hold, shake, lower, drop, and push 95 cylindrical containers that differ in color
+  and, invisibly, in weight. A camera records the scene, and the robots log joint
+  effort and end-effector force. We read the weight from the predictor state on 19
+  held-out containers while the gripper carries the container.</p>
+  <figure class="narrow">
+    <a href="assets/img/fig_real.png" aria-label="Open the real-robot results at full resolution">
+      <img src="assets/img/fig_real.png" width="980" height="642" loading="lazy"
+      alt="Frames of both robots with a container, weight readout by model variant, and the dependence of the sensor forecast on the weight."></a>
+    <figcaption>Paper Figure 5. Top: both robots with one of the containers. Middle:
+    weight readout from the predictor state on held-out containers (bars: three-seed
+    means; dashed: a supervised GRU on the sensors). Bottom: dependence S of the
+    sensor forecast on the weight with the last sensor reading as covariate.</figcaption>
+  </figure>
+  <p>On Baxter, VF receives effort and force and reads the weight at 0.08, whereas
+  VFX, which also predicts them, reads it at 0.55. VX, which predicts effort and
+  force without receiving them, reads 0.03: the camera does not show the weight. An
+  input that reveals the parameter is thus necessary, and the target decides
+  whether the state keeps it. A ridge probe on the raw sensor reading of the last
+  step reads the weight at 0.30, more than the state of VF and less than that of
+  VFX.</p>
+  <p>On the UR5 the order of the models is the same at a lower level (VFX: 0.05).
+  There the weight explains at most 0.6% of the variance of a predicted sensor
+  channel, against up to 5.1% on Baxter. With the last sensor reading held fixed,
+  the forecasts of VFX follow the weight at S = 0.60 on Baxter and 0.28 on the UR5.
+  A larger coefficient of the force forecast in the loss raises both the readout
+  and the forecast dependence on both robots.</p>
+
+  <h3>Force on RH20T</h3>
+  <p>RH20T has no parameter labels, so there we test whether a sensor input, the
+  measured force, is retained. We read the current force from the frame embedding
+  and the force 0.4 seconds ahead from the predictor state, on tasks held out from
+  training.</p>
+  <p class="table-caption" id="results-caption-4">From paper Tables 23 and 24. Flexiv held-out-task R<sup>2</sup> (mean ± s.d., three seeds). F supplies pose and force inputs; X adds pose and force targets.</p>
   <div class="table-scroll" role="region" aria-label="Real robot force readout results" tabindex="0">
     <table aria-labelledby="results-caption-4">
 
@@ -288,10 +330,10 @@
     </table>
   </div>
   <p>The untrained encoder already exposes current force through its fused inputs.
-  Training with visual targets alone reduces this readout below zero; predicting
-  force preserves it. For future force, VFX reaches 0.47, compared with 0.46 for a
-  GRU trained on raw sensor history and 0.31 for persistence. Future force is read
-  with an MLP probe rather than a linear probe.</p>
+  Training with visual targets alone lowers this readout below zero, and predicting
+  force keeps it. For future force, VFX reaches 0.47, compared with 0.46 for a
+  GRU trained on the raw sensor history and 0.31 for persistence. Future force is
+  read with an MLP probe.</p>
   <figure class="wide">
     <video width="900" height="400" controls muted loop playsinline preload="metadata" aria-label="KUKA video with measured force and frozen-latent force readout"><source src="assets/video/realrobot_kuka.mp4" type="video/mp4"></video>
     <figcaption>A KUKA episode held out within training tasks. Black shows measured
@@ -302,21 +344,111 @@
   <figure class="qualitative">
     <a href="assets/img/fig_qual.png" aria-label="Open the KUKA qualitative result at full resolution"><img src="assets/img/fig_qual.png" width="1114" height="598" loading="lazy" alt="KUKA frames with measured force, frozen-latent force readout, and a future-contact score."></a>
     <a href="assets/img/fig_qual_b.png" aria-label="Open the Flexiv qualitative result at full resolution"><img src="assets/img/fig_qual_b.png" width="1117" height="598" loading="lazy" alt="Flexiv frames showing repeated contact impulses, their force readout, and a future-contact score."></a>
-    <figcaption>Paper Figure 5. Held-out episodes from KUKA (top) and Flexiv (bottom).
-    The readout tracks sustained force and repeated impulses. Green shows the
-    readout score for contact within 0.4 seconds; orange marks measured contact onset.
-    Color frames are shown for context; the model receives grayscale images.</figcaption>
+    <figcaption>Paper Figures 9 and 10. Held-out episodes from KUKA (top) and Flexiv
+    (bottom). The readout tracks sustained force and repeated impulses. Green shows
+    the readout score for contact within 0.4 seconds; orange marks measured contact
+    onset. Color frames are shown for context; the model receives grayscale images.</figcaption>
   </figure>
 </section>
 
+<section class="wrap section" id="frontier">
+  <h2>Readout Does Not Determine Use</h2>
+  <p>Drag shows only in the deceleration of a gliding object, which contact windows
+  rarely contain. On pure glides, the recovery reference rises to 0.99 and the
+  linear readout of VFX rises from 0.12 to 0.50. Its predicted 16-step displacement
+  shortens with drag at the rate of the true dynamics (slope ratio 1.04), with a
+  bias toward short displacements. The coordinate-target model introduced below
+  reads drag on the same glides almost perfectly, yet its forecast displacement
+  grows with drag.</p>
+  <figure class="narrow">
+    <a href="assets/img/fig_glide.png" aria-label="Open the glide results at full resolution">
+      <img src="assets/img/fig_glide.png" width="981" height="507" loading="lazy"
+      alt="VFX drag readout improves on glides, and its forecasts shorten with drag. The coordinate-target model has stronger readout but predicts the opposite trend."></a>
+    <figcaption>Paper Figure 6. (a) Drag R<sup>2</sup> on contact windows and on pure
+    glides for the recovery reference and for ridge readout from the frozen predictor
+    state of VFX and of the coordinate-target model. (b) Predicted 16-step
+    displacement divided by the speed at the end of the context, per drag bin, with
+    the true dynamics and a prediction that assumes the median drag.</figcaption>
+  </figure>
+
+  <h3>Responses to New Actions</h3>
+  <p>A head that is additive in the predictor state and the action window predicts
+  the same effect of an action from every state. To compare readout with forecast
+  dependence, we therefore train three models with an interaction head, an MLP over
+  the predictor state and the action window, which also receive the object’s
+  position and velocity: a VFX baseline, a <strong>coordinate-target model</strong>
+  that adds auxiliary targets in which one parameter enters linearly, and a model
+  given the true parameters. The action-effect test contrasts two prescribed action
+  sequences from the same simulator state, such as a push and zero force.</p>
+  <p class="table-caption" id="results-caption-3">Mass results from paper Table 4 (means over three seeds). S<sup>Δ</sup> measures the mass dependence of the predicted push effect. E<sup>Δ</sup> is the normalized squared error of the predicted effect: 0 for exact effects and 1 for a model that predicts no effect.</p>
+  <div class="table-scroll" role="region" aria-label="Mass readout and action-effect comparison" tabindex="0">
+    <table aria-labelledby="results-caption-3">
+
+      <thead><tr><th scope="col">Measurement</th><th scope="col">Baseline</th><th scope="col">Coordinate targets</th><th scope="col">True parameters</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Linear readout R<sup>2</sup></th><td>0.10</td><td>0.48</td><td>0.84</td></tr>
+        <tr><th scope="row">Continuation dependence S<sup>nat</sup></th><td>0.19</td><td>0.36</td><td>0.98</td></tr>
+        <tr><th scope="row">Action-effect dependence S<sup>Δ</sup></th><td>0.05</td><td>0.23</td><td>0.56</td></tr>
+        <tr><th scope="row">Action-effect error E<sup>Δ</sup></th><td>0.68</td><td>0.72</td><td>0.65</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Coordinate targets make mass more readable, but the forecasts respond far
+  less, and the error of the predicted push effect does not fall. Stiffness is the
+  exception, because peak force is itself a prediction target: its action-effect
+  dependence is 0.62 for the baseline and 0.72 with coordinate targets.</p>
+
+  <h3 id="frozen-head">The Objective of the Head Limits the Response</h3>
+  <p>To separate the content of the state from the objective of the forecast head,
+  we freeze each predictor and train new heads on the push test. Each head receives
+  the predictor state, the object and finger state, the actions, and a parameter
+  vector that interpolates from the ridge estimate at α = 0 to the true parameters
+  at α = 1. One head is trained on future latents and one on the action effect.</p>
+  <figure class="narrow">
+    <a href="assets/img/fig_effect.png" aria-label="Open the frozen-head diagnostic at full resolution">
+      <img src="assets/img/fig_effect.png" width="861" height="496" loading="lazy"
+      alt="Action-effect training gives lower push-effect error than future-latent training at every parameter precision, and the mass dependence at zero added precision differs between the two frozen predictors."></a>
+    <figcaption>Paper Figure 7. Left: error of the predicted effect. Right: its mass
+    dependence. Error bars show the standard deviation over three predictor seeds.</figcaption>
+  </figure>
+  <p>On the coordinate-target predictor, the head trained on the action effect
+  nearly halves the error of the head trained on future latents (0.19 against
+  0.34), whereas the latent-trained head barely improves even when it receives the
+  true parameters. With the action-effect head the baseline predictor reaches the
+  same error, but its predicted effect follows the mass at S<sup>Δ</sup> = 0.06,
+  against 0.60 on the coordinate-target predictor. A forecast error therefore does
+  not show whether the forecast uses a parameter.</p>
+</section>
+
 <section class="wrap section" id="control">
-  <h2>Supplementary Planning Demonstrations</h2>
-  <p>These original push-to-goal videos are retained as qualitative demonstrations
-  from earlier checkpoints. They are outside the current paper’s main evaluation.
-  The two checkpoints also use different regularization weights, so the clips do
-  not isolate the effect of prediction targets.</p>
+  <h2>Decoded Parameters Help a Controller</h2>
+  <p>A controller chooses one of 39 push strengths so that the object moves by a
+  target distance, or so that the peak contact force reaches a target value. When
+  it plans with the simulator and takes the hidden parameters from a ridge probe on
+  the frozen model, its error follows the readout: the peak-force error is 19.1% of
+  the reachable range with parameters from VF, close to planning with nominal
+  parameters, and 15.8% with parameters from VFX (11.9% with 64,000 training
+  episodes). An outcome regressor trained on the candidate pushes can take the
+  place of the simulator (16.7%, against 21.3% without a world model).</p>
+  <figure class="narrow">
+    <a href="assets/img/fig_pushing.png" aria-label="Open the pushing results at full resolution">
+      <img src="assets/img/fig_pushing.png" width="878" height="494" loading="lazy"
+      alt="Controller error against the readout of the parameters it plans with, for the peak-force task and the displacement task; selection with the models’ own forecasts lies above planning with nominal parameters."></a>
+    <figcaption>Paper Figure 8. Error of a controller that plans with parameters
+    decoded from a frozen model, against that model’s readout; each point is one
+    configuration (mean over three seeds). Open markers in (b): the push is selected
+    with the model’s own forecast. <sup>†</sup>Trained with simulator-state targets.</figcaption>
+  </figure>
+  <p>When the controller instead selects the push with the model’s own 16-step
+  forecast, it does worse than planning with nominal parameters for every tested
+  JEPA configuration, with additive or with interaction heads. A higher readout
+  does not help here: the coordinate-target model, whose mass readout on these
+  contexts is 0.59, selects pushes no better than the baseline at 0.18.</p>
   <details>
-    <summary>View the two planning examples</summary>
+    <summary>Earlier planning demonstrations</summary>
+    <p>These push-to-goal videos are qualitative demonstrations from earlier
+    checkpoints. They are outside the paper’s evaluation, and the two checkpoints
+    use different regularization weights.</p>
     <div class="video-row half">
       <figure><video width="480" height="480" controls muted loop playsinline preload="metadata" aria-label="Planning with the earlier vision-only checkpoint"><source src="assets/video/plan_vision_only.mp4" type="video/mp4"></video><figcaption>Vision-only checkpoint, λ = 0.02.</figcaption></figure>
       <figure><video width="480" height="480" controls muted loop playsinline preload="metadata" aria-label="Planning with the earlier multimodal checkpoint"><source src="assets/video/plan_full.mp4" type="video/mp4"></video><figcaption>Multimodal VFX checkpoint, λ = 0.005.</figcaption></figure>
@@ -327,19 +459,24 @@
 <section class="wrap section" id="takeaways">
   <h2>Findings and Scope</h2>
   <ul class="takeaways">
-    <li>Predicting touch improves stiffness readout in PokeWorld. On RH20T,
-    predicting force preserves force readout when force is also an input.</li>
-    <li>Longer prediction horizons improve position and velocity readout across
-    the tested observation and regularization settings.</li>
-    <li>Linear readout and forecast dependence can diverge in either direction.
-    Tests of new action effects reveal errors that readout alone does not expose.</li>
+    <li>Prediction targets and horizons shape what is read, and an informative
+    input alone is not enough: stiffness is read when touch is a prediction target,
+    and position and velocity are read far better with prediction at several
+    horizons.</li>
+    <li>The readout is limited by what the inputs reveal, by how the forecast
+    generalizes, and by the sensitivity of the target. This holds across five
+    simulated environments and on two real robots.</li>
+    <li>A readable quantity is not necessarily used. Forecasts can ignore a
+    parameter that a probe reads, the objective of the forecast head limits the
+    predicted effect of an action, and in the pushing task the state improves
+    control through decoded parameters.</li>
   </ul>
-  <p>The study uses a two-dimensional simulator with three hidden parameters and
-  world models of about five million parameters. The intervention and frozen-head
-  experiments receive object state, and coordinate targets use simulator state.
-  Recovery references report the performance of a particular estimator; probe
-  results characterize accessibility to the tested readouts. These conditions
-  matter when extending the findings to larger models or other environments.</p>
+  <p>The simulated environments contain at most two objects and three hidden
+  parameters. The intervention models receive the object state, and their
+  coordinate targets come from simulator state. On the real robots we measure
+  readout and forecast dependence for one hidden parameter on recorded
+  trajectories, and the pushing tasks are simulated. The models have at most 56M
+  parameters and are trained from scratch or on frozen pretrained features.</p>
 </section>
 
 <section class="wrap section" id="bibtex">
