@@ -201,8 +201,11 @@
   on separate episodes. VF receives the full touch stream and reads stiffness at
   chance, whereas VX<sub>t</sub>, which predicts touch without receiving it, reads
   it at 0.43, and VFX at 0.50. MLP probes give the same stiffness readouts.
-  Stiffness sets the touch peak and barely changes the motion, so a touch forecast
-  needs it and a forecast of future frames does not. The frames reveal it through
+  Stiffness sets the touch peak and barely changes the motion: in simulator replays
+  that vary only the stiffness, it explains up to 51% of the variance of the touch
+  target and at most 1.1% of the variance of the proprioception and position
+  targets. A touch forecast therefore needs it, and a forecast of future frames does
+  not. The frames reveal it through
   the overlap between finger and object, which is why VX<sub>t</sub> needs no touch
   input.</p>
   <p class="table-caption" id="results-caption-1">Paper Table 1. Linear readout R<sup>2</sup> on contact windows (mean ± s.d., three seeds). P: proprioception; T: touch.</p>
@@ -315,7 +318,7 @@
   measured force, is retained. We read the current force from the frame embedding
   and the force 0.4 seconds ahead from the predictor state, on tasks held out from
   training.</p>
-  <p class="table-caption" id="results-caption-4">From paper Tables 23 and 24. Flexiv held-out-task R<sup>2</sup> (mean ± s.d., three seeds). F supplies pose and force inputs; X adds pose and force targets.</p>
+  <p class="table-caption" id="results-caption-4">From paper Tables 24 and 25. Flexiv held-out-task R<sup>2</sup> (mean ± s.d., three seeds). F supplies pose and force inputs; X adds pose and force targets.</p>
   <div class="table-scroll" role="region" aria-label="Real robot force readout results" tabindex="0">
     <table aria-labelledby="results-caption-4">
 
@@ -403,18 +406,22 @@
   we freeze each predictor and train new heads on the push test. Each head receives
   the predictor state, the object and finger state, the actions, and a parameter
   vector that interpolates from the ridge estimate at α = 0 to the true parameters
-  at α = 1. One head is trained on future latents and one on the action effect.</p>
+  at α = 1. The heads are trained on future latents, on the displacement under each
+  action, or on the action effect.</p>
   <figure class="narrow">
     <a href="assets/img/fig_effect.png" aria-label="Open the frozen-head diagnostic at full resolution">
       <img src="assets/img/fig_effect.png" width="861" height="496" loading="lazy"
-      alt="Action-effect training gives lower push-effect error than future-latent training at every parameter precision, and the mass dependence at zero added precision differs between the two frozen predictors."></a>
+      alt="Push-effect error is highest for heads trained on future latents, lower for heads trained on the displacement under each action, and lowest for heads trained on the action effect, at every parameter precision; the mass dependence at zero added precision differs between the two frozen predictors."></a>
     <figcaption>Paper Figure 7. Left: error of the predicted effect. Right: its mass
     dependence. Error bars show the standard deviation over three predictor seeds.</figcaption>
   </figure>
   <p>On the coordinate-target predictor, the head trained on the action effect
   nearly halves the error of the head trained on future latents (0.19 against
   0.34), whereas the latent-trained head barely improves even when it receives the
-  true parameters. With the action-effect head the baseline predictor reaches the
+  true parameters. A head trained on the displacement under each action reaches
+  0.23, so the predicted quantity accounts for most of the gain and the difference
+  between the actions for the rest. With the action-effect head the baseline
+  predictor reaches the
   same error, but its predicted effect follows the mass at S<sup>Δ</sup> = 0.06,
   against 0.60 on the coordinate-target predictor. A forecast error therefore does
   not show whether the forecast uses a parameter.</p>

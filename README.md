@@ -62,13 +62,15 @@ information-theoretic upper bound.
   force are both inputs and prediction targets, at 0.08 if they are only inputs,
   and at 0.03 if they are only targets (Figure 5). On held-out RH20T tasks,
   predicting force keeps the force readout of an encoder that receives force
-  (0.88), and training on visual targets alone lowers it below zero (Table 23).
+  (0.88), and training on visual targets alone lowers it below zero (Table 24).
 - **A readable quantity is not necessarily used.** On free glides, VFX forecasts
   shorten with increasing drag at a slope ratio of 1.04 relative to the true
   dynamics, while a coordinate-target model reads drag almost perfectly and
   forecasts displacement that grows with drag (Figure 6). On the same frozen state,
   a forecast head trained on the effect of an action nearly halves the error of a
-  head trained on future embeddings (Figure 7). In a pushing task, parameters
+  head trained on future embeddings, and a head trained on the displacement under
+  each action recovers about three quarters of that gain (Figure 7). In a pushing
+  task, parameters
   decoded from the state improve a controller, while the models' own forecasts
   select pushes worse than planning with nominal parameters (Figure 8).
 
@@ -91,13 +93,15 @@ tests with prescribed actions, the frozen-head diagnostic, and RH20T. It include
 the PokeWorld training and evaluation code with corrected action alignment
 (`--acorr`), matched recovery references, horizon controls, prescribed-action
 tests, and frozen-head diagnostics, and RH20T training with training-only sensor
-clipping and the common future-force evaluation used in Tables 23 and 24.
+clipping and the common future-force evaluation used in Tables 24 and 25.
 
 The current manuscript adds experiments whose code and results are not yet in this
 repository: PokeWorld-MJ and the three-dimensional variants, larger models and
 training sets, the recurrent state-space model and the predictors on frozen DINOv2
 and V-JEPA 2 features, the containers of hidden weight on Baxter and UR5, the
-recovery reference with the finger track, and the pushing benchmark.
+recovery reference with the finger track, the pushing benchmark, the displacement
+target of the frozen-head diagnostic, and the simulator replays that measure how
+much each prediction target depends on each hidden parameter.
 
 We include 280 selected result JSON files behind the released experiments, plus
 two numerical exports for glide forecasts and intervention statistics. Earlier
@@ -138,11 +142,11 @@ which are under `exp/e010_rh20t/results/`. `s{0,1,2}` denotes the three training
 | Table 1: input and target variants | `train.py --acorr` | `{V,VF,VXp,VXt,VX,VFX}_s{0,1,2}_l0.02_ac.json` |
 | Tables 2 and 6: prediction horizons | `train.py --acorr`, with `--deltas`, `--extra1`, `--noproj`, `--nodiff`, and `--lam` controls | `V_s*_ac*` files, including `_D1` and `_D1_e1x{1,3}_np` suffixes |
 | Figure 6: pure glides | `analyze_gamma.py`, `probe_targets.py` | `glide_forecasts.json`, recovery files, and the baseline/coordinate-target probe JSON |
-| Table 4, Tables 32–34, and the ancillary table of heads trained on future latents: forecast dependence | `func_cf.py`, `func_nat.py`, `func_impact.py`, `train_heads.py` | `func_cf_*`, `func_nat_*`, `func_impact_*`, and `intervention_metrics.json` |
-| Figure 7 and Table 31: frozen-head objectives | `effect_heads.py` | `effect_heads_VFX_*_s0.json` |
+| Table 4, Tables 32, 34, and 35, and the ancillary table of heads trained on future latents: forecast dependence | `func_cf.py`, `func_nat.py`, `func_impact.py`, `train_heads.py` | `func_cf_*`, `func_nat_*`, `func_impact_*`, and `intervention_metrics.json` |
+| Figure 7 and Table 33: frozen-head objectives (latent and action-effect targets) | `effect_heads.py` | `effect_heads_VFX_*_s0.json` |
 | Tables 7–10: probe and objective controls | `train.py` | Current `_ac` results, including `_sid`, `_nll`, `_rc`, `_tw*`, and regularization sweeps |
-| RH20T: Section 6 and Tables 23–24 | `train.py`, `rand_baseline.py`, `eval_futforce_fair.py` | `*_c1_tc*.json`, `futforce_fair_c1_tc*_strict_lab.json`, `RAND_c1.json` |
-| RH20T Figures 9–10 and Table 25 | `train_legacy.py`, `paper/figures/make_qual.py` | Earlier `VFX_s0.pt` / `VFX_s0_c1.pt` checkpoints required for Figures 9–10; earlier result JSON retained |
+| RH20T: Section 6 and Tables 24–25 | `train.py`, `rand_baseline.py`, `eval_futforce_fair.py` | `*_c1_tc*.json`, `futforce_fair_c1_tc*_strict_lab.json`, `RAND_c1.json` |
+| RH20T Figures 9–10 and Table 26 | `train_legacy.py`, `paper/figures/make_qual.py` | Earlier `VFX_s0.pt` / `VFX_s0_c1.pt` checkpoints required for Figures 9–10; earlier result JSON retained |
 
 The numerical exports preserve measurements from the original runs.
 `intervention_metrics.json` contains 90 replay summaries, including action-effect
@@ -276,7 +280,7 @@ This creates `images.npy`, `sensors.npz`, and `index.npz` in
 `exp/e010_rh20t/data_cfg1/`. Preprocessing must finish before training or evaluation,
 because the training module reads these files when imported.
 
-For the full-training-split results in Tables 23 and 24:
+For the full-training-split results in Tables 24 and 25:
 
 ```bash
 for seed in 0 1 2; do
@@ -302,7 +306,7 @@ For KUKA, use camera `observation.images.cam_037522061512`, output directory
 `data`, and set `E010_DATA=data`. The output JSON separates within-task (`iid`)
 and held-out-task (`ood`) evaluations.
 
-Figures 9 and 10 and the force and onset results in Table 25 use
+Figures 9 and 10 and the force and onset results in Table 26 use
 `train_legacy.py` and checkpoints without `_tc`. Their figure and video builders
 explicitly import that implementation so the preprocessing stays consistent
 with those checkpoints.
@@ -324,7 +328,8 @@ python paper/figures/gen_effect_tab.py
 ```
 
 Figures are written beside their scripts. The table generators print LaTeX to
-stdout: Table 2 and Tables 7–10, Tables 32–34, and Table 31, respectively. They
+stdout: Table 2 and Tables 7–10; Tables 32, 34, and 35; and the latent and
+action-effect rows of Table 33, respectively. They
 do not edit the manuscript. The current main tables can also be checked against
 the per-seed JSON families in the paper-to-code map above.
 
