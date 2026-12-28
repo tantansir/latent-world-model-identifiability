@@ -63,26 +63,20 @@
     <p class="prose">Latent world models are expected to internalize the physics of
     their environment by predicting the future, yet no physical parameter appears in
     the prediction loss. The loss constrains the state only through its forecasts, and
-    we bound the error of estimating a quantity from the state in terms of its
-    recoverability from optimal forecasts, their sensitivity to it, and the forecast
-    error. We test what this implies in <span class="sc">PokeWorld</span>, simulated
-    environments where a robot finger pushes and pulls visually identical objects with
-    hidden mass, drag, and contact stiffness, varying one world model design choice at
-    a time. Prediction targets and horizons shape which quantities remain decodable,
-    while an informative sensor input alone does not ensure that the state retains
-    what it measures. In our JEPA models, a linear probe decodes contact stiffness
-    once touch is a prediction target and fails when touch is only an input, and
-    multi-horizon prediction improves position and velocity readout. Both effects
-    persist from 4M to 56M parameters and across five environments, where stiffness
-    readout rises with the held-out accuracy of the touch forecast. On a real robot
-    arm, the hidden weight of a carried container is decodable when joint effort and
-    end-effector force are both received and predicted (R<sup>2</sup> = 0.55), but
-    hardly when they are only received (0.08) or only predicted (0.03). A decodable
-    quantity is not necessarily used: forecasts can ignore a parameter that a probe
-    decodes, and on the same frozen state a head trained on action effects nearly
-    halves the error of a head trained on future embeddings. In a simulated pushing
-    task, decoded parameters improve a controller, while planning with the tested
-    models’ own forecasts performs worse than with nominal parameters.</p>
+    we show that a state must retain a physical quantity when its forecasts are
+    accurate and the prediction targets are sensitive to that quantity. We test this
+    in <span class="sc">PokeWorld</span>, simulated environments where a robot finger
+    pushes and pulls visually identical objects with hidden mass, drag, and contact
+    stiffness, varying one world model design choice at a time. Prediction targets and
+    horizons shape which quantities are decodable, while an informative sensor input
+    alone is not enough: a linear probe decodes contact stiffness once touch is a
+    prediction target and fails when touch is only an input. These effects hold across
+    five environments and from 4M to 56M parameters. On a real robot arm, the hidden
+    weight of a carried container is decodable when joint effort and end-effector
+    force are both received and predicted (R<sup>2</sup> = 0.55), but hardly when they
+    are only received (0.08) or only predicted (0.03). A decodable quantity is not
+    necessarily used: in one model, a linear probe decodes drag at R<sup>2</sup> =
+    0.95, yet the model predicts that objects travel farther as drag increases.</p>
   </div>
 </section>
 
