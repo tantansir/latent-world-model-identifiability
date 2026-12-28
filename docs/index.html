@@ -363,7 +363,10 @@
   shortens with drag at the rate of the true dynamics (slope ratio 1.04), with a
   bias toward short displacements. The coordinate-target model introduced below
   reads drag on the same glides almost perfectly, yet its forecast displacement
-  grows with drag.</p>
+  grows with drag. The same holds without coordinate targets: the
+  LeWorldModel-style VFX reads drag at 0.60, higher than the 0.50 of the
+  4.2M-parameter VFX, yet its forecasts do not follow drag (slope ratio −0.15;
+  paper Table 23).</p>
   <figure class="narrow">
     <a href="assets/img/fig_glide.png" aria-label="Open the glide results at full resolution">
       <img src="assets/img/fig_glide.png" width="975" height="454" loading="lazy"
@@ -485,8 +488,7 @@
   parameters. The intervention models receive the object state, and their
   coordinate targets come from simulator state. On the real robots we measure
   readout and forecast dependence for one hidden parameter on recorded
-  trajectories, and the pushing tasks are simulated. The models have at most 56M
-  parameters and are trained from scratch or on frozen pretrained features.</p>
+  trajectories, and the pushing tasks are simulated.</p>
 </section>
 
 <section class="wrap section" id="bibtex">
