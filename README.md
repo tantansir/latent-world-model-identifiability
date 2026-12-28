@@ -16,9 +16,9 @@ Yang Feng<sup>3</sup>, Heqing Du<sup>3</sup>, Zhaonan Wang<sup>4</sup>**
 [![License](https://img.shields.io/badge/License-MIT-6b7280?style=flat-square)](LICENSE)
 
 A prediction loss constrains a latent state only through its forecasts. We study
-which physical quantities can be read from the state of a latent world model, how
+which physical quantities can be decoded from the state of a latent world model, how
 this depends on the sensor inputs, the prediction targets, and the prediction
-horizons, and whether the model's forecasts use what a probe reads. Experiments
+horizons, and whether the model's forecasts use what a probe decodes. Experiments
 use PokeWorld, simulated environments in which a robot finger pushes and pulls
 visually identical objects with hidden mass, drag, and contact stiffness, and two
 real-robot datasets: containers of hidden weight carried by a Baxter and a UR5,
@@ -44,7 +44,7 @@ The study separates three measurements:
 The recovery reference is the performance of a particular estimator, not an
 information-theoretic upper bound.
 
-- **Prediction targets decide what is read.** On contact windows, stiffness
+- **Prediction targets determine what is decodable.** On contact windows, stiffness
   readout is −0.01 for VF, which receives touch but predicts only latent targets,
   0.43 for VX<sub>t</sub>, which predicts touch without receiving it, and 0.50 for
   VFX (Table 1, mean R² over three seeds).
@@ -55,17 +55,17 @@ information-theoretic upper bound.
 - **Both effects recur across physics, scale, and model families.** They hold with
   MuJoCo physics in planar and three-dimensional scenes, from 4M to 56M parameters,
   and in other world models. Across environments and training-set sizes, stiffness
-  readout follows the held-out accuracy of the touch forecast (Spearman ρ = 0.91;
+  readout rises with the held-out accuracy of the touch forecast (Spearman ρ = 0.91;
   Figure 4).
 - **The same pattern holds on real robots.** When a Baxter carries containers of
-  hidden weight, the weight is read at R² = 0.55 if joint effort and end-effector
+  hidden weight, the weight readout is R² = 0.55 if joint effort and end-effector
   force are both inputs and prediction targets, at 0.08 if they are only inputs,
   and at 0.03 if they are only targets (Figure 5). On held-out RH20T tasks,
   predicting force keeps the force readout of an encoder that receives force
   (0.88), and training on visual targets alone lowers it below zero (Table 24).
-- **A readable quantity is not necessarily used.** On free glides, VFX forecasts
+- **A decodable quantity is not necessarily used.** On free glides, VFX forecasts
   shorten with increasing drag at a slope ratio of 1.04 relative to the true
-  dynamics, while a coordinate-target model reads drag almost perfectly and
+  dynamics, while a coordinate-target model encodes drag almost perfectly and
   forecasts displacement that grows with drag (Figure 6). On the same frozen state,
   a forecast head trained on the effect of an action nearly halves the error of a
   head trained on future embeddings, and a head trained on the displacement under
@@ -89,10 +89,10 @@ includes paired simulations, glide forecasts, and force traces from real robots.
 
 The released code covers the experiments of the first version of the paper: the
 input–target and horizon comparisons in PokeWorld, the recovery references, the
-tests with prescribed actions, the frozen-head diagnostic, and RH20T. It includes
+tests with prescribed actions, the new heads on frozen predictors, and RH20T. It includes
 the PokeWorld training and evaluation code with corrected action alignment
 (`--acorr`), matched recovery references, horizon controls, prescribed-action
-tests, and frozen-head diagnostics, and RH20T training with training-only sensor
+tests, and the training of new heads on frozen predictors, and RH20T training with training-only sensor
 clipping and the common future-force evaluation used in Tables 24 and 25.
 
 The current manuscript adds experiments whose code and results are not yet in this
@@ -100,7 +100,7 @@ repository: PokeWorld-MJ and the three-dimensional variants, larger models and
 training sets, the recurrent state-space model and the predictors on frozen DINOv2
 and V-JEPA 2 features, the containers of hidden weight on Baxter and UR5, the
 recovery reference with the finger track, the pushing benchmark, the displacement
-target of the frozen-head diagnostic, and the simulator replays that measure how
+target for the new heads on frozen predictors, and the simulator replays that measure how
 much each prediction target depends on each hidden parameter.
 
 We include 280 selected result JSON files behind the released experiments, plus
@@ -143,7 +143,7 @@ which are under `exp/e010_rh20t/results/`. `s{0,1,2}` denotes the three training
 | Tables 2 and 6: prediction horizons | `train.py --acorr`, with `--deltas`, `--extra1`, `--noproj`, `--nodiff`, and `--lam` controls | `V_s*_ac*` files, including `_D1` and `_D1_e1x{1,3}_np` suffixes |
 | Figure 6: pure glides | `analyze_gamma.py`, `probe_targets.py` | `glide_forecasts.json`, recovery files, and the baseline/coordinate-target probe JSON |
 | Table 4, Tables 32, 34, and 35, and the ancillary table of heads trained on future latents: forecast dependence | `func_cf.py`, `func_nat.py`, `func_impact.py`, `train_heads.py` | `func_cf_*`, `func_nat_*`, `func_impact_*`, and `intervention_metrics.json` |
-| Figure 7 and Table 33: frozen-head objectives (latent and action-effect targets) | `effect_heads.py` | `effect_heads_VFX_*_s0.json` |
+| Figure 7 and Table 33: new heads on frozen predictors (latent and action-effect targets) | `effect_heads.py` | `effect_heads_VFX_*_s0.json` |
 | Tables 7–10: probe and objective controls | `train.py` | Current `_ac` results, including `_sid`, `_nll`, `_rc`, `_tw*`, and regularization sweeps |
 | RH20T: Section 6 and Tables 24–25 | `train.py`, `rand_baseline.py`, `eval_futforce_fair.py` | `*_c1_tc*.json`, `futforce_fair_c1_tc*_strict_lab.json`, `RAND_c1.json` |
 | RH20T Figures 9–10 and Table 26 | `train_legacy.py`, `paper/figures/make_qual.py` | Earlier `VFX_s0.pt` / `VFX_s0_c1.pt` checkpoints required for Figures 9–10; earlier result JSON retained |
@@ -248,7 +248,7 @@ python paper/figures/summarize_interventions.py --stems "func_cf_${TAG}" "func_c
 # Figure 7: repeat for baseline and coordinate-target predictors, seeds 0–2.
 python exp/e003_motion/effect_heads.py "$TAG"
 
-# Appendix frozen-head comparisons; each command writes a separate head tag.
+# Appendix comparisons of new heads on frozen predictors; each command writes a separate head tag.
 python exp/e003_motion/train_heads.py "$TAG"
 python exp/e003_motion/train_heads.py "$TAG" --theta
 python exp/e003_motion/train_heads.py "$TAG" --thetahat
