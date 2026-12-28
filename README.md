@@ -245,7 +245,7 @@ python exp/e003_motion/func_impact.py "$TAG" 781
 # Export statistics from the replay NPZ files generated above.
 python paper/figures/summarize_interventions.py --stems "func_cf_${TAG}" "func_cf_${TAG}_release" --output replay_summary.json
 
-# Figure 7: repeat for baseline and coordinate-target trunks, seeds 0–2.
+# Figure 7: repeat for baseline and coordinate-target predictors, seeds 0–2.
 python exp/e003_motion/effect_heads.py "$TAG"
 
 # Appendix frozen-head comparisons; each command writes a separate head tag.

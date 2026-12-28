@@ -260,12 +260,13 @@
   <figure>
     <a href="assets/img/fig_data.png" aria-label="Open the results across environments at full resolution">
       <img src="assets/img/fig_data.png" width="1482" height="341" loading="lazy"
-      alt="Stiffness readout against training-set size in five environments, stiffness readout against held-out touch-forecast accuracy, and position readout with one or three prediction horizons."></a>
+      alt="Stiffness readout against training-set size in five environments, stiffness readout against held-out touch-forecast accuracy with one point per configuration colored by environment, and position readout with one or three prediction horizons."></a>
     <figcaption>Paper Figure 4. (a) Stiffness readout on contact windows against the
-    number of training episodes in five environments. (b) Every run that predicts
-    touch: stiffness readout against the R<sup>2</sup> of its next-step forecast of the
-    peak contact force on held-out episodes. (c) Position readout of vision-only
-    models with one next-step head or with heads at three horizons.</figcaption>
+    number of training episodes in five environments. (b) The models of (a) that
+    predict touch, one point per environment, training-set size, and model
+    (three-seed means): stiffness readout against the R<sup>2</sup> of the next-step
+    forecast of the peak contact force on held-out episodes. (c) Position readout of
+    vision-only models with one next-step head or with heads at three horizons.</figcaption>
   </figure>
   <p>With 4,000 episodes, the models that predict touch read stiffness in the planar
   environments and not in three dimensions. There the touch head fits its training
@@ -365,7 +366,7 @@
   grows with drag.</p>
   <figure class="narrow">
     <a href="assets/img/fig_glide.png" aria-label="Open the glide results at full resolution">
-      <img src="assets/img/fig_glide.png" width="981" height="507" loading="lazy"
+      <img src="assets/img/fig_glide.png" width="975" height="454" loading="lazy"
       alt="VFX drag readout improves on glides, and its forecasts shorten with drag. The coordinate-target model has stronger readout but predicts the opposite trend."></a>
     <figcaption>Paper Figure 6. (a) Drag R<sup>2</sup> on contact windows and on pure
     glides for the recovery reference and for ridge readout from the frozen predictor
@@ -405,15 +406,17 @@
   <p>To separate the content of the state from the objective of the forecast head,
   we freeze each predictor and train new heads on the push test. Each head receives
   the predictor state, the object and finger state, the actions, and a parameter
-  vector that interpolates from the ridge estimate at α = 0 to the true parameters
-  at α = 1. The heads are trained on future latents, on the displacement under each
-  action, or on the action effect.</p>
+  vector, which is either the ridge estimate read from the state or the true
+  parameters. The heads are trained on future latents, on the displacement under
+  each action, or on the action effect.</p>
   <figure class="narrow">
     <a href="assets/img/fig_effect.png" aria-label="Open the frozen-head diagnostic at full resolution">
-      <img src="assets/img/fig_effect.png" width="861" height="496" loading="lazy"
-      alt="Push-effect error is highest for heads trained on future latents, lower for heads trained on the displacement under each action, and lowest for heads trained on the action effect, at every parameter precision; the mass dependence at zero added precision differs between the two frozen predictors."></a>
-    <figcaption>Paper Figure 7. Left: error of the predicted effect. Right: its mass
-    dependence. Error bars show the standard deviation over three predictor seeds.</figcaption>
+      <img src="assets/img/fig_effect.png" width="975" height="450" loading="lazy"
+      alt="One row per training target of the head. The push-effect error is highest for heads trained on future latents, lower for heads trained on the displacement under each action, and lowest for heads trained on the action effect. Arrows show the change when a head receives the true parameters: the error changes little; the mass dependence of the displacement and action-effect heads rises above that of the simulator, and that of the latent-trained heads stays below half of it."></a>
+    <figcaption>Paper Figure 7. (a) Error of the predicted effect. (b) Its mass
+    dependence. Markers: the head receives the estimate read from the state (bars:
+    standard deviation over three predictor seeds). Arrow tips: the head receives the
+    true parameters.</figcaption>
   </figure>
   <p>On the coordinate-target predictor, the head trained on the action effect
   nearly halves the error of the head trained on future latents (0.19 against
@@ -439,7 +442,7 @@
   place of the simulator (16.7%, against 21.3% without a world model).</p>
   <figure class="narrow">
     <a href="assets/img/fig_pushing.png" aria-label="Open the pushing results at full resolution">
-      <img src="assets/img/fig_pushing.png" width="878" height="494" loading="lazy"
+      <img src="assets/img/fig_pushing.png" width="975" height="439" loading="lazy"
       alt="Controller error against the readout of the parameters it plans with, for the peak-force task and the displacement task; selection with the models’ own forecasts lies above planning with nominal parameters."></a>
     <figcaption>Paper Figure 8. Error of a controller that plans with parameters
     decoded from a frozen model, against that model’s readout; each point is one
