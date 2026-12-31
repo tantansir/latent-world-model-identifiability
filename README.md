@@ -63,7 +63,7 @@ information-theoretic upper bound.
   and at 0.03 if they are only targets (Figure 5). On held-out RH20T tasks,
   predicting force keeps the force readout of an encoder that receives force
   (0.88), and training on visual targets alone lowers it below zero (Table 24).
-- **A decodable quantity is not necessarily used.** On free glides, VFX forecasts
+- **A decodable quantity is not necessarily used correctly.** On free glides, VFX forecasts
   shorten with increasing drag at a slope ratio of 1.04 relative to the true
   dynamics, while a coordinate-target model encodes drag almost perfectly and
   forecasts displacement that grows with drag (Figure 6). On the same frozen state,
@@ -143,7 +143,7 @@ which are under `exp/e010_rh20t/results/`. `s{0,1,2}` denotes the three training
 | Tables 2 and 6: prediction horizons | `train.py --acorr`, with `--deltas`, `--extra1`, `--noproj`, `--nodiff`, and `--lam` controls | `V_s*_ac*` files, including `_D1` and `_D1_e1x{1,3}_np` suffixes |
 | Figure 6: pure glides | `analyze_gamma.py`, `probe_targets.py` | `glide_forecasts.json`, recovery files, and the baseline/coordinate-target probe JSON |
 | Table 4, Tables 32, 34, and 35, and the ancillary table of heads trained on future latents: forecast dependence | `func_cf.py`, `func_nat.py`, `func_impact.py`, `train_heads.py` | `func_cf_*`, `func_nat_*`, `func_impact_*`, and `intervention_metrics.json` |
-| Figure 7 and Table 33: new heads on frozen predictors (latent and action-effect targets) | `effect_heads.py` | `effect_heads_VFX_*_s0.json` |
+| Figure 7 and Table 33: new heads on frozen predictors (latent, displacement, and action-effect targets) | `effect_heads.py` (the version with the displacement target is not yet in this repository) | `effect_heads_VFX_*_s0_t3.json` |
 | Tables 7–10: probe and objective controls | `train.py` | Current `_ac` results, including `_sid`, `_nll`, `_rc`, `_tw*`, and regularization sweeps |
 | RH20T: Section 6 and Tables 24–25 | `train.py`, `rand_baseline.py`, `eval_futforce_fair.py` | `*_c1_tc*.json`, `futforce_fair_c1_tc*_strict_lab.json`, `RAND_c1.json` |
 | RH20T Figures 9–10 and Table 26 | `train_legacy.py`, `paper/figures/make_qual.py` | Earlier `VFX_s0.pt` / `VFX_s0_c1.pt` checkpoints required for Figures 9–10; earlier result JSON retained |
