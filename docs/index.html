@@ -77,10 +77,9 @@
     0.55), but hardly when they are only received (0.08) or only predicted (0.03). In
     a simulated pushing task, decoded parameters improve a controller, while planning
     with the tested models’ own forecasts performs worse than with nominal parameters.
-    Accurate decoding does not guarantee physically correct forecasts: on free glides,
-    a linear probe decodes drag at R<sup>2</sup> = 0.95, yet the model predicts that
-    objects travel farther as drag increases. World models should therefore be tested
-    on their forecasts as well as with probes.</p>
+    On free glides, a linear probe decodes drag at R<sup>2</sup> = 0.95, yet the model
+    predicts that objects travel farther as drag increases. A world model can learn to
+    represent a physical property without learning how it shapes the future.</p>
   </div>
 </section>
 
