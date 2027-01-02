@@ -194,8 +194,9 @@
 
 <section class="wrap section" id="map">
   <h2>Prediction Targets Determine What Is Decodable</h2>
-  <p>Models train on 4,000 episodes of 64 steps, and probes are fitted and evaluated
-  on separate episodes. VF receives the full touch stream and its stiffness readout is
+  <p>Unless stated otherwise, models train on 4,000 episodes of 64 steps, and their
+  results are means over three independent training runs. Probes are fitted and
+  evaluated on separate episodes. VF receives the full touch stream and its stiffness readout is
   at chance, whereas VX<sub>t</sub>, which predicts touch without receiving it,
   reaches 0.43, and VFX 0.50. MLP probes give the same stiffness readouts.
   Stiffness sets the touch peak and barely changes the motion: in simulator replays
@@ -204,7 +205,7 @@
   not. The frames reveal it through
   the overlap between finger and object, which is why VX<sub>t</sub> needs no touch
   input.</p>
-  <p class="table-caption" id="results-caption-1">Paper Table 1. Linear readout R<sup>2</sup> on contact windows (mean ± s.d., three seeds). P: proprioception; T: touch.</p>
+  <p class="table-caption" id="results-caption-1">Paper Table 1. Linear readout R<sup>2</sup> on contact windows (mean ± s.d.). P: proprioception; T: touch.</p>
   <div class="table-scroll" role="region" aria-label="Physical-parameter readout results" tabindex="0">
     <table aria-labelledby="results-caption-1">
 
@@ -229,7 +230,7 @@
   regularizer, weak position readout; heads at 4 and 16 steps improve both. The
   horizon acts like a target: velocity barely changes the next frame and changes
   the frame sixteen steps later, so the longer forecasts depend on it more.</p>
-  <p class="table-caption" id="results-caption-2">Selected rows from paper Table 2. Mean R<sup>2</sup> over three seeds. Each arrow compares one next-step head with heads at 1, 4, and 16 steps within the same setting.</p>
+  <p class="table-caption" id="results-caption-2">Selected rows from paper Table 2 (R<sup>2</sup>). Each arrow compares one next-step head with heads at 1, 4, and 16 steps within the same setting.</p>
   <div class="table-scroll" role="region" aria-label="Prediction horizon results" tabindex="0">
     <table aria-labelledby="results-caption-2">
 
@@ -259,8 +260,7 @@
       alt="Stiffness readout against training-set size in five environments, stiffness readout against held-out touch-forecast accuracy with one point per configuration colored by environment, and position readout with one or three prediction horizons."></a>
     <figcaption>Paper Figure 4. (a) Stiffness readout on contact windows against the
     number of training episodes in five environments. (b) The models of (a) that
-    predict touch, one point per environment, training-set size, and model
-    (three-seed means): stiffness readout against the R<sup>2</sup> of the next-step
+    predict touch, one point per environment, training-set size, and model: stiffness readout against the R<sup>2</sup> of the next-step
     forecast of the peak contact force on held-out episodes. (c) Position readout of
     vision-only models with one next-step head or with heads at three horizons.</figcaption>
   </figure>
@@ -292,8 +292,7 @@
       <img src="assets/img/fig_real.png" width="980" height="642" loading="lazy"
       alt="Frames of both robots with a container, weight readout by model variant, and the dependence of the sensor forecast on the weight."></a>
     <figcaption>Paper Figure 5. Top: both robots with one of the containers. Middle:
-    weight readout from the predictor state on held-out containers (bars: three-seed
-    means; dashed: a supervised GRU on the sensors). Bottom: dependence S of the
+    weight readout from the predictor state on held-out containers (dashed: a supervised GRU on the sensors). Bottom: dependence S of the
     sensor forecast on the weight with the last sensor reading as covariate.</figcaption>
   </figure>
   <p>On Baxter, VF receives effort and force and its weight readout is 0.08, whereas
@@ -316,7 +315,7 @@
   measured force, is retained. A probe decodes the current force from the frame
   embedding and the force 0.4 seconds ahead from the predictor state, on tasks held
   out from training.</p>
-  <p class="table-caption" id="results-caption-4">From paper Tables 24 and 25. Flexiv held-out-task R<sup>2</sup> (mean ± s.d., three seeds). F supplies pose and force inputs; X adds pose and force targets.</p>
+  <p class="table-caption" id="results-caption-4">From paper Tables 24 and 25. Flexiv held-out-task R<sup>2</sup> (mean ± s.d.). F supplies pose and force inputs; X adds pose and force targets.</p>
   <div class="table-scroll" role="region" aria-label="Real robot force readout results" tabindex="0">
     <table aria-labelledby="results-caption-4">
 
@@ -384,7 +383,7 @@
   that adds auxiliary targets in which one parameter enters linearly, and a model
   given the true parameters. The action-effect test contrasts two prescribed action
   sequences from the same simulator state, such as a push and zero force.</p>
-  <p class="table-caption" id="results-caption-3">Mass results from paper Table 4 (means over three seeds). S<sup>Δ</sup> measures the mass dependence of the predicted push effect. E<sup>Δ</sup> is the normalized squared error of the predicted effect: 0 for exact effects and 1 for a model that predicts no effect.</p>
+  <p class="table-caption" id="results-caption-3">Mass results from paper Table 4. S<sup>Δ</sup> measures the mass dependence of the predicted push effect. E<sup>Δ</sup> is the normalized squared error of the predicted effect: 0 for exact effects and 1 for a model that predicts no effect.</p>
   <div class="table-scroll" role="region" aria-label="Mass readout and action-effect comparison" tabindex="0">
     <table aria-labelledby="results-caption-3">
 
@@ -414,17 +413,17 @@
       <img src="assets/img/fig_effect.png" width="975" height="450" loading="lazy"
       alt="One row per training target of the head. The push-effect error is highest for heads trained on future latents, lower for heads trained on the displacement under each action, and lowest for heads trained on the action effect. Arrows show the change when a head receives the true parameters: the error changes little; the mass dependence of the displacement and action-effect heads rises above that of the simulator, and that of the latent-trained heads stays below half of it."></a>
     <figcaption>Paper Figure 7. (a) Error of the predicted effect. (b) Its mass
-    dependence. Markers: the head receives the estimate decoded from the state (bars:
-    standard deviation over three predictor seeds). Arrow tips: the head receives the
+    dependence. Markers: the head receives the estimate decoded from the state (bars: standard deviation). Arrow tips: the head receives the
     true parameters.</figcaption>
   </figure>
   <p>On the coordinate-target predictor, the head trained on the action effect
   nearly halves the error of the head trained on future latents (0.18 against 0.34), whereas the latent-trained head barely improves even when it receives the
   true parameters. A head trained on the displacement under each action recovers about
   three quarters of this gain; the rest comes from fitting the difference between the
-  actions. With the action-effect head the baseline predictor reaches nearly the same
-  error, but its predicted effect hardly depends on the mass, unlike that of the
-  coordinate-target predictor. A forecast error therefore does not
+  actions. The mass dependence requires both the state and the objective: with the
+  action-effect head the baseline predictor reaches nearly the same error, but its
+  predicted effect hardly depends on the mass, and on the coordinate-target predictor
+  the latent-trained head makes little use of the mass that a probe decodes. A forecast error therefore does not
   show whether the forecast depends on a parameter.</p>
 </section>
 
@@ -443,8 +442,7 @@
       <img src="assets/img/fig_pushing.png" width="975" height="439" loading="lazy"
       alt="Controller error against the readout of the parameters it plans with, for the peak-force task and the displacement task; selection with the models’ own forecasts lies above planning with nominal parameters."></a>
     <figcaption>Paper Figure 8. Error of a controller that plans with parameters
-    decoded from a frozen model, against that model’s readout; each point is one
-    configuration (mean over three seeds). Open markers in (b): the push is selected
+    decoded from a frozen model, against that model’s readout; each point is one configuration. Open markers in (b): the push is selected
     with the model’s own forecast. <sup>†</sup>Trained with simulator-state targets.</figcaption>
   </figure>
   <p>When the controller instead selects the push with the model’s own 16-step
@@ -452,7 +450,8 @@
   JEPA configuration, with additive or with interaction heads. A higher readout does
   not help here: the coordinate-target model selects pushes no better than the
   baseline, although its mass readout on these contexts is more than three times as
-  high.</p>
+  high. Planning depends on the predicted effect of a push, and its error is about the
+  same in both models.</p>
   <details>
     <summary>Earlier planning demonstrations</summary>
     <p>These push-to-goal videos are qualitative demonstrations from earlier
@@ -510,7 +509,7 @@
   <div class="wrap">
     <p>Code, simulation, and evaluation:
     <a href="https://github.com/tantansir/latent-world-model-identifiability">github.com/tantansir/latent-world-model-identifiability</a></p>
-    <p class="muted">The paper includes the full methods, per-seed results, and additional controls.</p>
+    <p class="muted">The paper includes the full methods, per-run results, and additional controls.</p>
   </div>
 </footer>
 </body>
